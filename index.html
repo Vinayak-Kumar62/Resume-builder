@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Resume Builder</title>
+  <style>
+    :root{
+      --bg:#0f172a;          /* slate-900 */
+      --panel:#111827;       /* gray-900 */
+      --muted:#94a3b8;       /* slate-400 */
+      --text:#e5e7eb;        /* gray-200 */
+      --brand:#22c55e;       /* green-500 */
+      --accent:#38bdf8;      /* sky-400 */
+      --ring: rgba(56,189,248,.35);
+      --card:#0b1220;        /* deep panel */
+      --shadow: 0 20px 35px rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: system-ui,-apple-system,Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(56,189,248,.10), transparent 60%),
+                  radial-gradient(1000px 600px at 120% 20%, rgba(34,197,94,.08), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+    }
+    header{ position:sticky; top:0; z-index:10; backdrop-filter: blur(6px);
+      background: linear-gradient(180deg, rgba(15,23,42,.8), rgba(15,23,42,.4));
+      border-bottom:1px solid rgba(148,163,184,.15);
+    }
+    .wrap{max-width:1200px; margin:0 auto; padding:20px}
+    h1{font-size: clamp(22px, 2.5vw, 32px); margin:10px 0 6px; letter-spacing:.3px}
+    p.sub{color:var(--muted); margin:0 0 12px}
+
+    /* Progress bar */
+    .progress{ height:8px; width:100%; background:rgba(148,163,184,.16); border-radius:999px; overflow:hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.04);} 
+    .progress > span{display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--brand)); transition:width .4s ease;}
+
+    main{display:grid; gap:18px; grid-template-columns: 1fr 1fr; align-items:start; padding:22px 0 40px}
+    @media (max-width: 980px){ main{grid-template-columns: 1fr} }
+
+    .panel{background: linear-gradient(180deg, rgba(17,24,39,.9), rgba(11,18,32,.9)); border:1px solid rgba(148,163,184,.16); border-radius:18px; box-shadow: var(--shadow);}    
+    .panel .inner{padding:20px}
+
+    /* Form styling */
+    form .grid{display:grid; gap:12px}
+    form .grid.two{grid-template-columns: 1fr 1fr}
+    @media (max-width:700px){form .grid.two{grid-template-columns:1fr}}
+
+    label{font-weight:600; font-size:14px; color:#cbd5e1}
+    .field{margin-bottom:12px}
+    input[type="text"], input[type="email"], input[type="tel"], textarea, .tag-input{
+      width:100%; border-radius:12px; border:1px solid rgba(148,163,184,.25); background:#0b1220; color:var(--text);
+      padding:12px 14px; outline:none; font-size:14px; transition: box-shadow .2s ease, border-color .2s ease, transform .05s ease;
+    }
+    textarea{min-height:100px; resize:vertical}
+    input:focus, textarea:focus, .tag-input:focus{ border-color: var(--accent); box-shadow: 0 0 0 6px var(--ring);} 
+    input:hover, textarea:hover, .tag-input:hover{transform: translateY(-1px)}
+
+    .controls{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px}
+    button, .btn{ appearance:none; border:1px solid rgba(148,163,184,.2); background:linear-gradient(180deg, #111827, #0b1220); color:var(--text); padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; font-size:14px; transition: transform .06s ease, border-color .2s ease, box-shadow .2s ease, background .25s ease; }
+    button:hover, .btn:hover{transform: translateY(-1px); border-color: var(--accent); box-shadow: 0 8px 18px rgba(2,132,199,.25)}
+    .btn-primary{background:linear-gradient(90deg, var(--accent), var(--brand)); border-color:transparent; color:#051016}
+    .btn-danger{background: linear-gradient(180deg, #7f1d1d, #641515); border-color:#7f1d1d}
+
+    /* Skills tags */
+    .tags{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
+    .tag{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; font-size:12px; border-radius:999px; background:#0b1220; border:1px solid rgba(148,163,184,.25); cursor:pointer; transition: transform .06s ease, border-color .2s ease}
+    .tag:hover{transform:translateY(-1px); border-color:var(--brand)}
+    .tag .x{opacity:.8; font-weight:700}
+    .tag-input{margin-top:8px}
+
+    /* Resume preview */
+    .resume-wrap{padding:16px}
+    .resume{background:white; color:#0f172a; border-radius:18px; overflow:hidden; box-shadow: 0 25px 50px rgba(0,0,0,.4); transform-origin: top right; animation: pop .35s ease both}
+    @keyframes pop{from{opacity:0; transform: translateY(8px) scale(.99)} to{opacity:1; transform: translateY(0) scale(1)}}
+
+    .resume-header{display:flex; align-items:center; justify-content:space-between; gap:14px; background:linear-gradient(180deg, #eff6ff, #ffffff); border-bottom:2px solid #e5e7eb; padding:18px 22px}
+    .name{font-size:26px; font-weight:800}
+    .contact{font-size:12px; color:#334155}
+    .resume-body{display:grid; grid-template-columns: 1fr 2fr; gap:18px; padding:22px}
+    @media (max-width:900px){.resume-body{grid-template-columns:1fr}}
+
+    .section{margin-bottom:16px}
+    .section h3{margin:0 0 8px; font-size:14px; letter-spacing:.4px; color:#0ea5e9; text-transform:uppercase}
+    .item{padding:12px 14px; border:1px solid #e5e7eb; border-radius:12px; background:#ffffff; box-shadow: 0 4px 10px rgba(2,6,23,.04); transition:transform .08s ease}
+    .item + .item{margin-top:10px}
+    .item:hover{transform: translateY(-2px)}
+
+    .pill{display:inline-block; padding:6px 10px; border-radius:999px; background:#f1f5f9; border:1px solid #e2e8f0; font-size:12px}
+    .skill-pills{display:flex; flex-wrap:wrap; gap:8px}
+
+    /* Print */
+    @media print{
+      body{background:white}
+      header, .form-panel, .controls-global{display:none !important}
+      .resume{box-shadow:none; border-radius:0}
+      .resume-body{grid-template-columns:1fr 2fr}
+      .panel{border:none}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Interactive Resume Builder</h1>
+      <p class="sub">Fill the form, watch the live preview update instantly, and print to PDF when you're ready.</p>
+      <div class="progress" aria-label="Form completion progress"><span id="progressBar"></span></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <main>
+      <!-- FORM (Skills moved below Education; Projects section added) -->
+      <section class="panel form-panel" aria-label="Resume form">
+        <div class="inner">
+          <form id="resumeForm" onsubmit="event.preventDefault()">
+            <div class="grid two">
+              <div class="field">
+                <label for="name">Name</label>
+                <input id="name" data-track type="text" placeholder="Jane Doe" />
+              </div>
+              <div class="field">
+                <label for="phone">Phone</label>
+                <input id="phone" data-track type="tel" placeholder="+91 98765 43210" />
+              </div>
+            </div>
+
+            <div class="grid two">
+              <div class="field">
+                <label for="email">Email</label>
+                <input id="email" data-track type="email" placeholder="jane@example.com" />
+              </div>
+              <div class="field">
+                <label for="location">Location</label>
+                <input id="location" data-track type="text" placeholder="Bengaluru, IN" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="summary">Profile Summary</label>
+              <textarea id="summary" data-track placeholder="Driven software engineer with 3+ years building user-centric web apps."></textarea>
+            </div>
+
+            <!-- Education -->
+            <div class="field">
+              <label>Education</label>
+              <div id="educationFields"></div>
+              <div class="controls">
+                <button type="button" class="btn" onclick="addEducation()">+ Add Education</button>
+              </div>
+            </div>
+
+            <!-- Skills (moved below Education) -->
+            <div class="field">
+              <label>Skills</label>
+              <div class="tags" id="skillsPreset">
+                <span class="tag" data-skill="HTML">HTML</span>
+                <span class="tag" data-skill="CSS">CSS</span>
+                <span class="tag" data-skill="JavaScript">JavaScript</span>
+                <span class="tag" data-skill="React">React</span>
+                <span class="tag" data-skill="Node.js">Node.js</span>
+                <span class="tag" data-skill="Tailwind">Tailwind</span>
+                <span class="tag" data-skill="Git">Git</span>
+              </div>
+              <input id="skillInput" class="tag-input" type="text" placeholder="Type a skill and press Enter" />
+              <div id="skillTags" class="tags" aria-live="polite"></div>
+            </div>
+
+            <!-- Experience -->
+            <div class="field">
+              <label>Experience</label>
+              <div id="experienceFields"></div>
+              <div class="controls">
+                <button type="button" class="btn" onclick="addExperience()">+ Add Experience</button>
+              </div>
+            </div>
+
+            <!-- Projects (NEW) -->
+            <div class="field">
+              <label>Projects</label>
+              <div id="projectsFields"></div>
+              <div class="controls">
+                <button type="button" class="btn" onclick="addProject()">+ Add Project</button>
+              </div>
+            </div>
+
+            <div class="controls controls-global">
+              <button type="button" class="btn btn-primary" onclick="downloadPDF()">Download PDF</button>
+              <button type="reset" class="btn btn-danger" onclick="clearForm()">Clear Form</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- PREVIEW (Skills moved below Education; Projects added) -->
+      <section class="panel" aria-label="Resume preview">
+        <div class="resume-wrap">
+          <div id="resume" class="resume" role="document" aria-live="polite">
+            <div class="resume-header">
+              <div>
+                <div class="name" id="pv-name">Your Name</div>
+                <div class="contact" id="pv-location">Your City, Country</div>
+              </div>
+              <div class="contact" id="pv-contact">email@example.com · +91 00000 00000</div>
+            </div>
+            <div class="resume-body">
+              <aside>
+                <div class="section">
+                  <h3>Profile</h3>
+                  <div class="item" id="pv-summary">Write a short 2–3 line summary highlighting your strengths.</div>
+                </div>
+              </aside>
+              <section>
+                <div class="section">
+                  <h3>Experience</h3>
+                  <div id="pv-experience">
+                    <div class="item"><strong>Role @ Company</strong> — <em>Dates</em><br/>Describe impact, responsibilities, and achievements using concise bullet-like sentences.</div>
+                  </div>
+                </div>
+
+                <div class="section">
+                  <h3>Projects</h3>
+                  <div id="pv-projects">
+                    <div class="item"><strong>Project Title</strong> — <em>Link / Dates</em><br/>Brief description of what you built and the impact.</div>
+                  </div>
+                </div>
+
+                <div class="section">
+                  <h3>Education</h3>
+                  <div id="pv-education">
+                    <div class="item"><strong>Degree, Institution</strong> — <em>Year</em><br/>Key coursework or achievements.</div>
+                  </div>
+                </div>
+
+                <div class="section">
+                  <h3>Skills</h3>
+                  <div id="pv-skills-main" class="skill-pills">
+                    <span class="pill">HTML</span>
+                    <span class="pill">CSS</span>
+                    <span class="pill">JavaScript</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Templates -->
+  <template id="tpl-education">
+    <div class="edu block" style="margin-bottom:10px">
+      <div class="grid two">
+        <input data-track type="text" placeholder="Degree (e.g., B.Tech in CSE)" class="edu-degree" />
+        <input data-track type="text" placeholder="Institution (e.g., IIT Delhi)" class="edu-school" />
+      </div>
+      <div class="grid two">
+        <input data-track type="text" placeholder="Year (e.g., 2024)" class="edu-year" />
+        <input data-track type="text" placeholder="Highlights (e.g., CGPA 8.9, Projects)" class="edu-notes" />
+      </div>
+      <div class="controls"><button type="button" class="btn btn-danger remove-edu">Remove</button></div>
+    </div>
+  </template>
+
+  <template id="tpl-experience">
+    <div class="exp block" style="margin-bottom:10px">
+      <div class="grid two">
+        <input data-track type="text" placeholder="Role (e.g., Frontend Developer)" class="exp-role" />
+        <input data-track type="text" placeholder="Company (e.g., Acme Corp)" class="exp-company" />
+      </div>
+      <div class="grid two">
+        <input data-track type="text" placeholder="Dates (e.g., Jun 2023 – Present)" class="exp-dates" />
+        <input data-track type="text" placeholder="Location (e.g., Remote)" class="exp-location" />
+      </div>
+      <textarea data-track class="exp-desc" placeholder="Describe your impact, responsibilities, notable achievements."></textarea>
+      <div class="controls"><button type="button" class="btn btn-danger remove-exp">Remove</button></div>
+    </div>
+  </template>
+
+  <template id="tpl-project">
+    <div class="proj block" style="margin-bottom:10px">
+      <div class="grid two">
+        <input data-track type="text" placeholder="Project Title (e.g., Currency Exchange App)" class="prj-title" />
+        <input data-track type="text" placeholder="Link (e.g., github.com/you/app)" class="prj-link" />
+      </div>
+      <div class="grid two">
+        <input data-track type="text" placeholder="Dates (e.g., 2024)" class="prj-dates" />
+        <input data-track type="text" placeholder="Tech (e.g., React, Node, Docker)" class="prj-tech" />
+      </div>
+      <textarea data-track class="prj-desc" placeholder="One or two lines on what the project does and its impact."></textarea>
+      <div class="controls"><button type="button" class="btn btn-danger remove-prj">Remove</button></div>
+    </div>
+  </template>
+
+  <script>
+    // ===== Utilities =====
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+    const state = { skills: new Set(["HTML","CSS","JavaScript"]) };
+
+    function updateProgress(){
+      const inputs = $$('[data-track]');
+      const total = inputs.length + Math.min(6, state.skills.size);
+      let filled = 0;
+      inputs.forEach(i=>{ if((i.value||'').trim().length>0) filled++; });
+      filled += Math.min(6, state.skills.size);
+      const pct = total? Math.round((filled/total)*100):0;
+      $('#progressBar').style.width = pct + '%';
+      $('#progressBar').title = pct + '% complete';
+    }
+
+    function text(v, fallback){return (v && v.trim()) ? v.trim() : fallback}
+
+    // ===== Renderers =====
+    function renderSkills(){
+      const wrap = $('#pv-skills-main');
+      wrap.innerHTML = '';
+      if(state.skills.size===0){wrap.innerHTML = '<span class="pill">Add your skills</span>'; return}
+      state.skills.forEach(s=>{
+        const span = document.createElement('span');
+        span.className='pill'; span.textContent = s; wrap.appendChild(span);
+      })
+      updateProgress();
+    }
+
+    function renderEducation(){
+      const pv = $('#pv-education');
+      const items = $$('#educationFields .edu');
+      pv.innerHTML = '';
+      if(items.length===0){
+        pv.innerHTML = '<div class="item"><strong>Degree, Institution</strong> — <em>Year</em><br/>Key coursework or achievements.</div>';
+        return;
+      }
+      items.forEach(block=>{
+        const degree = $('.edu-degree', block).value;
+        const school = $('.edu-school', block).value;
+        const year = $('.edu-year', block).value;
+        const notes = $('.edu-notes', block).value;
+        const div = document.createElement('div');
+        div.className='item';
+        div.innerHTML = `<strong>${text(degree,'Degree')}</strong>, ${text(school,'Institution')} — <em>${text(year,'Year')}</em><br/>${text(notes,'Highlights / coursework')}`;
+        pv.appendChild(div);
+      })
+      updateProgress();
+    }
+
+    function renderExperience(){
+      const pv = $('#pv-experience');
+      const items = $$('#experienceFields .exp');
+      pv.innerHTML = '';
+      if(items.length===0){
+        pv.innerHTML = '<div class="item"><strong>Role @ Company</strong> — <em>Dates</em><br/>Describe impact, responsibilities, and achievements using concise bullet-like sentences.</div>';
+        return;
+      }
+      items.forEach(block=>{
+        const role = $('.exp-role', block).value;
+        const company = $('.exp-company', block).value;
+        const dates = $('.exp-dates', block).value;
+        const location = $('.exp-location', block).value;
+        const desc = $('.exp-desc', block).value;
+        const div = document.createElement('div');
+        div.className='item';
+        div.innerHTML = `<strong>${text(role,'Role')}</strong> @ ${text(company,'Company')} — <em>${text(dates,'Dates')}</em> · ${text(location,'Location')}<br/>${text(desc,'Impact, responsibilities, achievements')}`;
+        pv.appendChild(div);
+      })
+      updateProgress();
+    }
+
+    function renderProjects(){
+      const pv = $('#pv-projects');
+      const items = $$('#projectsFields .proj');
+      pv.innerHTML = '';
+      if(items.length===0){
+        pv.innerHTML = '<div class="item"><strong>Project Title</strong> — <em>Link / Dates</em><br/>Brief description of what you built and the impact.</div>';
+        return;
+      }
+      items.forEach(block=>{
+        const title = $('.prj-title', block).value;
+        const link = $('.prj-link', block).value;
+        const dates = $('.prj-dates', block).value;
+        const tech = $('.prj-tech', block).value;
+        const desc = $('.prj-desc', block).value;
+        const div = document.createElement('div');
+        div.className='item';
+        const meta = [text(link,'Link'), text(dates,'Dates')].filter(Boolean).join(' / ');
+        div.innerHTML = `<strong>${text(title,'Project')}</strong> — <em>${meta}</em><br/>${text(desc,'What it does and why it matters.')}${tech?`<br/><small><em>${tech}</em></small>`:''}`;
+        pv.appendChild(div);
+      })
+      updateProgress();
+    }
+
+    // ===== Skills wiring =====
+    function wireSkills(){
+      $('#skillsPreset').addEventListener('click', (e)=>{
+        const tag = e.target.closest('.tag'); if(!tag) return;
+        const skill = tag.dataset.skill;
+        if(state.skills.has(skill)) state.skills.delete(skill); else state.skills.add(skill);
+        renderSkills(); syncSkillTags();
+      });
+      $('#skillInput').addEventListener('keydown', (e)=>{
+        if(e.key==='Enter'){
+          e.preventDefault();
+          const val = e.currentTarget.value.trim();
+          if(val){ state.skills.add(val); e.currentTarget.value=''; renderSkills(); syncSkillTags(); }
+        }
+      });
+      $('#skillTags').addEventListener('click', (e)=>{
+        const tag = e.target.closest('.tag'); if(!tag) return; const s = tag.dataset.skill; state.skills.delete(s); renderSkills(); syncSkillTags();
+      })
+      renderSkills();
+      syncSkillTags();
+    }
+
+    function syncSkillTags(){
+      const holder = $('#skillTags'); holder.innerHTML = '';
+      state.skills.forEach(s=>{
+        const span = document.createElement('span');
+        span.className='tag'; span.dataset.skill=s;
+        span.innerHTML = `${s} <span class="x" aria-hidden="true">×</span>`;
+        holder.appendChild(span);
+      })
+      updateProgress();
+    }
+
+    // ===== Dynamic add/remove and header wiring =====
+    function wireHeaderBasics(){
+      const name = $('#name');
+      const email = $('#email');
+      const phone = $('#phone');
+      const location = $('#location');
+      const summary = $('#summary');
+
+      const updateHeader = () => {
+        $('#pv-name').textContent = text(name.value,'Your Name');
+        $('#pv-location').textContent = text(location.value,'Your City, Country');
+        const contact = [text(email.value,'email@example.com'), text(phone.value,'+91 00000 00000')].join(' · ');
+        $('#pv-contact').textContent = contact;
+      }
+      const updateSummary = () => { $('#pv-summary').textContent = text(summary.value,'Write a short 2–3 line summary highlighting your strengths.') }
+
+      ['input','change'].forEach(evt=>{
+        [name,email,phone,location].forEach(el=>el.addEventListener(evt, ()=>{updateHeader(); updateProgress();}))
+        summary.addEventListener(evt, ()=>{updateSummary(); updateProgress();})
+      })
+
+      updateHeader(); updateSummary();
+    }
+
+    // ===== Public API required by inline HTML (debug fix) =====
+    function addEducation(){
+      const tpl = $('#tpl-education').content.cloneNode(true);
+      $('#educationFields').appendChild(tpl);
+      renderEducation();
+    }
+    function addExperience(){
+      const tpl = $('#tpl-experience').content.cloneNode(true);
+      $('#experienceFields').appendChild(tpl);
+      renderExperience();
+    }
+    function addProject(){
+      const tpl = $('#tpl-project').content.cloneNode(true);
+      $('#projectsFields').appendChild(tpl);
+      renderProjects();
+    }
+    function clearForm(){
+      $('#resumeForm').reset();
+      $('#educationFields').innerHTML = '';
+      $('#experienceFields').innerHTML = '';
+      $('#projectsFields').innerHTML = '';
+      state.skills = new Set();
+      syncSkillTags(); renderSkills();
+      $('#pv-name').textContent = 'Your Name';
+      $('#pv-location').textContent = 'Your City, Country';
+      $('#pv-contact').textContent = 'email@example.com · +91 00000 00000';
+      $('#pv-summary').textContent = 'Write a short 2–3 line summary highlighting your strengths.';
+      $('#pv-education').innerHTML = '<div class="item"><strong>Degree, Institution</strong> — <em>Year</em><br/>Key coursework or achievements.</div>';
+      $('#pv-experience').innerHTML = '<div class="item"><strong>Role @ Company</strong> — <em>Dates</em><br/>Describe impact, responsibilities, and achievements using concise bullet-like sentences.</div>';
+      $('#pv-projects').innerHTML = '<div class="item"><strong>Project Title</strong> — <em>Link / Dates</em><br/>Brief description of what you built and the impact.</div>';
+      updateProgress();
+    }
+    function downloadPDF(){ window.print(); }
+    function updatePreview(){ renderEducation(); renderExperience(); renderProjects(); renderSkills(); updateProgress(); }
+
+    function wireDelegates(){
+      // Remove buttons and live update for dynamic blocks
+      $('#educationFields').addEventListener('click', (e)=>{ if(e.target.closest('.remove-edu')){ e.target.closest('.edu').remove(); renderEducation(); } });
+      $('#experienceFields').addEventListener('click', (e)=>{ if(e.target.closest('.remove-exp')){ e.target.closest('.exp').remove(); renderExperience(); } });
+      $('#projectsFields').addEventListener('click', (e)=>{ if(e.target.closest('.remove-prj')){ e.target.closest('.proj').remove(); renderProjects(); } });
+
+      ['input','keyup','change'].forEach(evt=>{
+        $('#educationFields').addEventListener(evt, renderEducation);
+        $('#experienceFields').addEventListener(evt, renderExperience);
+        $('#projectsFields').addEventListener(evt, renderProjects);
+      });
+    }
+
+    // ===== Init =====
+    window.addEventListener('DOMContentLoaded', ()=>{
+      wireSkills();
+      wireHeaderBasics();
+      wireDelegates();
+      // start with one of each
+      addEducation();
+      addExperience();
+      addProject();
+      updateProgress();
+      runSelfTests();
+    });
+
+    // ===== Minimal self-tests ("test cases") =====
+    function assert(cond, msg){ if(!cond) throw new Error('Test failed: ' + msg); }
+    function runSelfTests(){
+      try{
+        assert(typeof addEducation === 'function', 'addEducation should be defined');
+        assert(typeof addExperience === 'function', 'addExperience should be defined');
+        assert(typeof addProject === 'function', 'addProject should be defined');
+        assert(typeof clearForm === 'function', 'clearForm should be defined');
+        assert(typeof downloadPDF === 'function', 'downloadPDF should be defined');
+        assert(typeof updatePreview === 'function', 'updatePreview should be defined');
+
+        const eduCountBefore = $$('#educationFields .edu').length; addEducation(); const eduCountAfter = $$('#educationFields .edu').length; assert(eduCountAfter === eduCountBefore + 1, 'addEducation should append a block');
+        const expCountBefore = $$('#experienceFields .exp').length; addExperience(); const expCountAfter = $$('#experienceFields .exp').length; assert(expCountAfter === expCountBefore + 1, 'addExperience should append a block');
+        const prjCountBefore = $$('#projectsFields .proj').length; addProject(); const prjCountAfter = $$('#projectsFields .proj').length; assert(prjCountAfter === prjCountBefore + 1, 'addProject should append a block');
+
+        updatePreview();
+        assert($('#pv-education').children.length >= 1, 'Education preview should render');
+        assert($('#pv-experience').children.length >= 1, 'Experience preview should render');
+        assert($('#pv-projects').children.length >= 1, 'Projects preview should render');
+        console.log('%cAll smoke tests passed','color:#16a34a');
+      }catch(e){ console.error(e); }
+    }
+  </script>
+</body>
+</html>
